@@ -1,4 +1,4 @@
-import { logger, schemaTask } from "@trigger.dev/sdk/v3";
+import { AbortTaskRunError, logger, schemaTask } from "@trigger.dev/sdk/v3";
 import { pdf } from "pdf-to-img";
 import { UTApi, UTFile } from "uploadthing/server";
 import { z } from "zod";
@@ -34,7 +34,7 @@ export const getScreenshotsTask = schemaTask({
 
     // Validate page count - maximum 5 pages allowed
     if (document.length > 5) {
-      throw new Error(
+      throw new AbortTaskRunError(
         `PDF has ${document.length} pages. Maximum of 5 pages allowed. Please use a shorter PDF document.`,
       );
     }

@@ -4,7 +4,6 @@ import { FileText, Upload } from "lucide-react";
 import React from "react";
 import { toast } from "sonner";
 import { UploadThingError } from "uploadthing/server";
-import { PDFDocument } from "pdf-lib";
 import { uploadFiles } from "@/lib/uploadthing";
 
 interface PDFUploadProps {
@@ -16,16 +15,18 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
   const [isUploading, setIsUploading] = React.useState(false);
   const [dragActive, setDragActive] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const uploadingRef = React.useRef(false);
 
   const validatePdfPageCount = async (file: File): Promise<boolean> => {
     try {
       const arrayBuffer = await file.arrayBuffer();
+      const { PDFDocument } = await import("pdf-lib");
       const pdfDoc = await PDFDocument.load(arrayBuffer);
       const pageCount = pdfDoc.getPageCount();
 
       if (pageCount > 5) {
         toast.error(
-          `PDF has ${pageCount} pages. Maximum of 5 pages allowed. Please use a shorter PDF document.`
+          `PDF has ${pageCount} pages. Maximum of 5 pages allowed. Please use a shorter PDF document.`,
         );
         return false;
       }
@@ -39,6 +40,7 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
   };
 
   const handleFiles = async (files: FileList | File[]) => {
+    if (disabled || uploadingRef.current) return;
     const fileArray = Array.from(files);
     const pdfFile = fileArray.find((file) => file.type === "application/pdf");
 
@@ -53,14 +55,10 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
       return;
     }
 
-    // Validate page count before uploading
-    const isValidPageCount = await validatePdfPageCount(pdfFile);
-    if (!isValidPageCount) {
-      return;
-    }
-
+    uploadingRef.current = true;
+    setIsUploading(true);
     try {
-      setIsUploading(true);
+      if (!(await validatePdfPageCount(pdfFile))) return;
 
       const res = await uploadFiles("pdfUploader", {
         files: [pdfFile],
@@ -86,6 +84,7 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
         error instanceof Error ? error.message : "An unknown error occurred",
       );
     } finally {
+      uploadingRef.current = false;
       setIsUploading(false);
     }
   };

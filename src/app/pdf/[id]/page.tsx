@@ -6,6 +6,7 @@ import {
 } from "@trigger.dev/react-hooks";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import { z } from "zod";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { generateHtmlTask } from "@/trigger/generate-html.task";
 import type { getMarkdownTask } from "@/trigger/get-markdown.task";
@@ -15,9 +16,6 @@ import type { processPdfTask } from "@/trigger/process-pdf.task";
 export default function Page() {
   const searchParams = useSearchParams();
   const params = useParams<{ id: string }>();
-
-  console.log(searchParams);
-  console.log(params);
 
   const { runs } = useRealtimeRunsWithTag<
     | typeof processPdfTask
@@ -45,6 +43,35 @@ export default function Page() {
           <span className="animate-pulse">●</span> Loading PDF processing...{" "}
           <span className="animate-pulse">●</span>
         </div>
+      </div>
+    );
+  }
+
+  const failedRun = runs.find((run) =>
+    [
+      "FAILED",
+      "CRASHED",
+      "CANCELED",
+      "SYSTEM_FAILURE",
+      "EXPIRED",
+      "TIMED_OUT",
+    ].includes(run.status),
+  );
+  if (failedRun) {
+    const parsedError = z
+      .object({ message: z.string() })
+      .safeParse(failedRun.error);
+    return (
+      <div role="alert" className="mx-auto max-w-4xl p-8">
+        <h1 className="text-xl font-bold font-mono">PDF PROCESSING FAILED</h1>
+        <p className="my-4">
+          {parsedError.success
+            ? parsedError.data.message
+            : "The PDF could not be processed. Please try another document."}
+        </p>
+        <Link href="/" className="underline">
+          Try another PDF
+        </Link>
       </div>
     );
   }

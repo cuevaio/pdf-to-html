@@ -2,6 +2,7 @@ import { batch, logger, schemaTask } from "@trigger.dev/sdk/v3";
 import { UTApi } from "uploadthing/server";
 import { z } from "zod";
 import { redis } from "@/lib/redis";
+import { validatePdfUrl } from "@/lib/validate-pdf";
 import { generateHtmlTask } from "./generate-html.task";
 import type { getMarkdownTask } from "./get-markdown.task";
 import type { getScreenshotsTask } from "./get-screenshots.task";
@@ -15,6 +16,7 @@ export const processPdfTask = schemaTask({
   }),
   run: async (payload, { ctx }) => {
     const { url } = payload;
+    await validatePdfUrl(url);
 
     const results = await batch.triggerAndWait<
       typeof getScreenshotsTask | typeof getMarkdownTask
@@ -52,10 +54,14 @@ export const processPdfTask = schemaTask({
           markdown = result.output;
         }
       } else {
-        // Handle failed subtasks and propagate their error messages
-        const errorMessage = typeof result.error === 'string' 
-          ? result.error 
-          : `Task ${result.taskIdentifier} failed`;
+        const parsedError = z
+          .object({ message: z.string() })
+          .safeParse(result.error);
+        const errorMessage = parsedError.success
+          ? parsedError.data.message
+          : typeof result.error === "string"
+            ? result.error
+            : `Task ${result.taskIdentifier} failed`;
         throw new Error(errorMessage);
       }
     }

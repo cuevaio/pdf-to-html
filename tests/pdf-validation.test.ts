@@ -2,7 +2,25 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { AbortTaskRunError } from "@trigger.dev/sdk/v3";
 import { PDFDocument } from "pdf-lib";
+import { pdfProgress } from "../src/lib/pdf-progress";
 import { readPdfBytes, validatePdfUrl } from "../src/lib/validate-pdf";
+
+test("only terminal failures block a retry or a successful conversion", () => {
+  const parent = { taskIdentifier: "process-pdf", status: "COMPLETED" };
+  const failed = { taskIdentifier: "generate-html", status: "FAILED" };
+  const success = { ...failed, status: "COMPLETED" };
+  assert.equal(pdfProgress([parent, failed]).failedRun, failed);
+  assert.equal(
+    pdfProgress([{ ...parent, status: "EXECUTING" }, failed]).failedRun,
+    undefined,
+  );
+  assert.deepEqual(pdfProgress([parent, failed, success]), {
+    failedRun: undefined,
+    htmlRun: success,
+  });
+  const stopped = { ...parent, status: "FAILED" };
+  assert.equal(pdfProgress([stopped, failed]).failedRun, stopped);
+});
 
 async function pdfUrl(pageCount: number) {
   const document = await PDFDocument.create();

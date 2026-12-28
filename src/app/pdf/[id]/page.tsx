@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { pdfProgress } from "@/lib/pdf-progress";
 import type { generateHtmlTask } from "@/trigger/generate-html.task";
 import type { getMarkdownTask } from "@/trigger/get-markdown.task";
 import type { getScreenshotsTask } from "@/trigger/get-screenshots.task";
@@ -32,12 +33,7 @@ export default function Page() {
   );
   const pdfUrl = processPdfRun?.payload?.url || "";
 
-  // Find the HTML generation run
-  const htmlRun = runs.find(
-    (run) =>
-      run.taskIdentifier === "generate-html" &&
-      (run.status === "COMPLETED" || run.status === "EXECUTING"),
-  );
+  const { htmlRun, failedRun } = pdfProgress(runs);
 
   // Show loading state if no runs yet
   if (runs.length === 0) {
@@ -51,18 +47,6 @@ export default function Page() {
     );
   }
 
-  const failedRun =
-    processPdfRun &&
-    [
-      "FAILED",
-      "CRASHED",
-      "CANCELED",
-      "SYSTEM_FAILURE",
-      "EXPIRED",
-      "TIMED_OUT",
-    ].includes(processPdfRun.status)
-      ? processPdfRun
-      : undefined;
   if (failedRun) {
     const parsedError = z
       .object({ message: z.string() })

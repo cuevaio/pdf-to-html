@@ -33,7 +33,11 @@ export default function Page() {
   const pdfUrl = processPdfRun?.payload?.url || "";
 
   // Find the HTML generation run
-  const htmlRun = runs.find((run) => run.taskIdentifier === "generate-html");
+  const htmlRun = runs.find(
+    (run) =>
+      run.taskIdentifier === "generate-html" &&
+      (run.status === "COMPLETED" || run.status === "EXECUTING"),
+  );
 
   // Show loading state if no runs yet
   if (runs.length === 0) {
@@ -47,7 +51,8 @@ export default function Page() {
     );
   }
 
-  const failedRun = runs.find((run) =>
+  const failedRun =
+    processPdfRun &&
     [
       "FAILED",
       "CRASHED",
@@ -55,8 +60,9 @@ export default function Page() {
       "SYSTEM_FAILURE",
       "EXPIRED",
       "TIMED_OUT",
-    ].includes(run.status),
-  );
+    ].includes(processPdfRun.status)
+      ? processPdfRun
+      : undefined;
   if (failedRun) {
     const parsedError = z
       .object({ message: z.string() })

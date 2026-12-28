@@ -15,8 +15,32 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
   const [isUploading, setIsUploading] = React.useState(false);
   const [dragActive, setDragActive] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const uploadingRef = React.useRef(false);
+
+  const validatePdfPageCount = async (file: File): Promise<boolean> => {
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const { PDFDocument } = await import("pdf-lib");
+      const pdfDoc = await PDFDocument.load(arrayBuffer);
+      const pageCount = pdfDoc.getPageCount();
+
+      if (pageCount > 5) {
+        toast.error(
+          `PDF has ${pageCount} pages. Maximum of 5 pages allowed. Please use a shorter PDF document.`,
+        );
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Error validating PDF:", error);
+      toast.error("Error reading PDF file. Please ensure it's a valid PDF.");
+      return false;
+    }
+  };
 
   const handleFiles = async (files: FileList | File[]) => {
+    if (disabled || uploadingRef.current) return;
     const fileArray = Array.from(files);
     const pdfFile = fileArray.find((file) => file.type === "application/pdf");
 
@@ -31,8 +55,10 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
       return;
     }
 
+    uploadingRef.current = true;
+    setIsUploading(true);
     try {
-      setIsUploading(true);
+      if (!(await validatePdfPageCount(pdfFile))) return;
 
       const res = await uploadFiles("pdfUploader", {
         files: [pdfFile],
@@ -58,6 +84,7 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
         error instanceof Error ? error.message : "An unknown error occurred",
       );
     } finally {
+      uploadingRef.current = false;
       setIsUploading(false);
     }
   };
@@ -152,7 +179,7 @@ export function PDFUpload({ onUploadComplete, disabled }: PDFUploadProps) {
               Drop your PDF here or click to browse
             </p>
             <p className="text-xs text-foreground/40 font-mono mt-2">
-              Max 32MB • PDF files only
+              Max 32MB • Max 5 pages • PDF files only
             </p>
           </>
         )}
